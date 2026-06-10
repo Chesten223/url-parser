@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>URL Parser & Builder</title>
+<meta name="description" content="Parse, edit, and rebuild URLs with a visual query param editor, bulk mode, and URL encoding/decoding tools.">
+<meta property="og:title" content="URL Parser & Builder">
+<meta property="og:description" content="Parse, edit, and rebuild URLs with a visual query param editor, bulk mode, and URL encoding/decoding tools.">
+<meta property="og:type" content="website">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0a0a0a;--card:#111827;--accent:#22c55e;--text:#e5e7eb;--muted:#9ca3af;--border:#1f2937;--danger:#ef4444;--warn:#f59e0b;--radius:8px}
+body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.5;min-height:100vh}
+a{color:var(--accent)}
+button{font-family:inherit;cursor:pointer}
+input,textarea,select{font-family:inherit;font-size:inherit}
+
+.container{max-width:960px;margin:0 auto;padding:24px 16px}
+h1{font-size:1.5rem;font-weight:600;margin-bottom:20px;display:flex;align-items:center;gap:10px}
+h1 span.icon{font-size:1.3rem}
+h2{font-size:1.1rem;font-weight:600;margin-bottom:12px;color:var(--muted)}
+h3{font-size:.95rem;font-weight:600;margin-bottom:8px}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.card-header h2{margin:0}
+
+input[type="text"],textarea,select{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);padding:10px 12px;width:100%;outline:none;transition:border-color .2s}
+input[type="text"]:focus,textarea:focus,select:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:80px}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:var(--radius);border:1px solid var(--border);background:var(--card);color:var(--text);font-size:.85rem;transition:all .15s}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn-primary{background:var(--accent);color:#000;border-color:var(--accent);font-weight:600}
+.btn-primary:hover{background:#16a34a;border-color:#16a34a;color:#000}
+.btn-danger{color:var(--danger);border-color:transparent;padding:4px 8px}
+.btn-danger:hover{border-color:var(--danger);background:rgba(239,68,68,.1)}
+.btn-sm{padding:5px 10px;font-size:.8rem}
+
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.tabs{display:flex;gap:0;margin-bottom:16px;border-bottom:2px solid var(--border)}
+.tab{padding:10px 20px;background:none;border:none;color:var(--muted);font-size:.9rem;font-weight:500;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+
+.parsed-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-bottom:16px}
+.field-group{display:flex;flex-direction:column;gap:4px}
+.field-group label{font-size:.8rem;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.5px}
+.field-group .value{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:8px 10px;font-size:.9rem;word-break:break-all;min-height:36px;display:flex;align-items:center}
+.field-group input{margin-top:0}
+.field-group .value.clickable{cursor:pointer;transition:border-color .15s}
+.field-group .value.clickable:hover{border-color:var(--accent)}
+
+.params-table{width:100%;border-collapse:collapse}
+.params-table th,.params-table td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);font-size:.85rem}
+.params-table th{color:var(--muted);font-weight:500;font-size:.75rem;text-transform:uppercase;letter-spacing:.5px}
+.params-table td input{background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);padding:5px 8px;width:100%;outline:none}
+.params-table td input:focus{border-color:var(--accent)}
+.params-table td.actions-cell{white-space:nowrap;width:80px}
+
+.rebuilt-bar{display:flex;gap:8px;align-items:center}
+.rebuilt-bar input{flex:1}
+.rebuilt-bar .btn{flex-shrink:0}
+
+.toast{position:fixed;bottom:24px;right:24px;background:var(--accent);color:#000;padding:10px 18px;border-radius:var(--radius);font-size:.85rem;font-weight:600;opacity:0;transform:translateY(10px);transition:all .25s;pointer-events:none;z-index:100}
+.toast.show{opacity:1;transform:translateY(0)}
+
+.encoding-section{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.encoding-section .field-group textarea{min-height:60px;font-size:.85rem;padding:8px 10px}
+
+.bulk-results{margin-top:16px}
+.bulk-results table{width:100%;border-collapse:collapse;font-size:.8rem}
+.bulk-results th,.bulk-results td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--border);word-break:break-all}
+.bulk-results th{color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.5px;font-size:.7rem}
+.bulk-results td.param-cell{color:var(--accent)}
+
+.badge{display:inline-block;background:var(--accent);color:#000;font-size:.7rem;font-weight:700;padding:2px 7px;border-radius:10px;margin-left:6px}
+
+.panel{display:none}
+.panel.active{display:block}
+
+.empty-state{color:var(--muted);text-align:center;padding:32px 16px;font-size:.9rem}
+
+@media(max-width:600px){
+  .parsed-grid{grid-template-columns:1fr}
+  .encoding-section{grid-template-columns:1fr}
+  .container{padding:16px 10px}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1><span class="icon">🔗</span> URL Parser & Builder</h1>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" data-tab="single" onclick="switchTab('single')">Single URL</button>
+    <button class="tab" data-tab="bulk" onclick="switchTab('bulk')">Bulk Mode</button>
+    <button class="tab" data-tab="encoding" onclick="switchTab('encoding')">Encode / Decode</button>
+  </div>
+
+  <!-- Single URL Panel -->
+  <div id="panel-single" class="panel active">
+    <div class="card">
+      <div class="card-header">
+        <h2>Enter URL</h2>
+        <div class="actions">
+          <button class="btn btn-sm" onclick="loadExample()">Example</button>
+          <button class="btn btn-sm" onclick="clearSingle()">Clear</button>
+        </div>
+      </div>
+      <input type="text" id="url-input" placeholder="https://example.com/path?key=value#hash" spellcheck="false">
+    </div>
+
+    <div id="parsed-output"></div>
+
+    <div id="params-section" class="card" style="display:none">
+      <div class="card-header">
+        <h2>Query Parameters <span id="param-count" class="badge"></span></h2>
+        <div class="actions">
+          <button class="btn btn-sm" onclick="addParam()">+ Add Param</button>
+          <button class="btn btn-sm" onclick="sortParams()">Sort</button>
+          <button class="btn btn-sm" onclick="deleteAllParams()">Delete All</button>
+        </div>
+      </div>
+      <table class="params-table">
+        <thead><tr><th>Key</th><th>Value</th><th>Encoded</th><th></th></tr></thead>
+        <tbody id="params-body"></tbody>
+      </table>
+    </div>
+
+    <div id="rebuilt-section" class="card" style="display:none">
+      <div class="card-header"><h2>Rebuilt URL</h2></div>
+      <div class="rebuilt-bar">
+        <input type="text" id="rebuilt-url" readonly spellcheck="false">
+        <button class="btn btn-primary" onclick="copyRebuilt()">Copy</button>
+        <button class="btn" onclick="exportSingle()">Export</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bulk Panel -->
+  <div id="panel-bulk" class="panel">
+    <div class="card">
+      <div class="card-header">
+        <h2>Bulk URL Analysis</h2>
+        <div class="actions">
+          <button class="btn btn-sm" onclick="loadBulkExample()">Example</button>
+          <button class="btn btn-sm" onclick="clearBulk()">Clear</button>
+        </div>
+      </div>
+      <textarea id="bulk-input" placeholder="Paste multiple URLs, one per line..." rows="6" spellcheck="false"></textarea>
+      <div style="margin-top:12px">
+        <button class="btn btn-primary" onclick="analyzeBulk()">Analyze URLs</button>
+      </div>
+    </div>
+    <div id="bulk-output"></div>
+  </div>
+
+  <!-- Encoding Panel -->
+  <div id="panel-encoding" class="panel">
+    <div class="card">
+      <div class="card-header"><h2>URL Encoding &amp; Decoding</h2></div>
+      <div class="encoding-section">
+        <div class="field-group">
+          <label>Input</label>
+          <textarea id="encode-input" placeholder="Enter text to encode/decode..." spellcheck="false"></textarea>
+        </div>
+        <div class="field-group">
+          <label>Output</label>
+          <textarea id="encode-output" readonly></textarea>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:12px">
+        <button class="btn btn-primary" onclick="encodeComponent()">Encode Component</button>
+        <button class="btn btn-primary" onclick="decodeComponent()">Decode Component</button>
+        <button class="btn" onclick="encodeURI_()">Encode URI</button>
+        <button class="btn" onclick="decodeURI_()">Decode URI</button>
+        <button class="btn" onclick="swapEncoding()">⇄ Swap</button>
+        <button class="btn" onclick="copyEncoding()">Copy Output</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──
+let parsedParts = {};
+let queryParams = [];
+
+// ── Tabs ──
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+}
+
+// ── Toast ──
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+// ── Clipboard ──
+function copyText(text, label) {
+  navigator.clipboard.writeText(text).then(() => toast(label || 'Copied!')).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    toast(label || 'Copied!');
+  });
+}
+
+// ── Single URL Parse ──
+const urlInput = document.getElementById('url-input');
+urlInput.addEventListener('input', debounce(parseUrl, 200));
+
+function debounce(fn, ms) {
+  let t;
+  return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+}
+
+function parseUrl() {
+  const raw = urlInput.value.trim();
+  if (!raw) {
+    document.getElementById('parsed-output').innerHTML = '';
+    document.getElementById('params-section').style.display = 'none';
+    document.getElementById('rebuilt-section').style.display = 'none';
+    return;
+  }
+  try {
+    const u = new URL(raw);
+    parsedParts = {
+      protocol: u.protocol,
+      hostname: u.hostname,
+      port: u.port,
+      pathname: u.pathname,
+      hash: u.hash,
+      origin: u.origin,
+      username: u.username,
+      password: u.password,
+    };
+    queryParams = [];
+    u.searchParams.forEach((v, k) => queryParams.push({ key: k, value: v }));
+    renderParsed();
+    renderParams();
+    renderRebuilt();
+  } catch {
+    parsedParts = {};
+    queryParams = [];
+    document.getElementById('parsed-output').innerHTML = '<div class="card"><p class="empty-state">Invalid URL</p></div>';
+    document.getElementById('params-section').style.display = 'none';
+    document.getElementById('rebuilt-section').style.display = 'none';
+  }
+}
+
+function renderParsed() {
+  const fields = [
+    ['Protocol', 'protocol'],
+    ['Hostname', 'hostname'],
+    ['Port', 'port'],
+    ['Pathname', 'pathname'],
+    ['Hash / Fragment', 'hash'],
+    ['Origin', 'origin'],
+    ['Username', 'username'],
+    ['Password', 'password'],
+  ];
+  let html = '<div class="card"><h2>Parsed Components</h2><div class="parsed-grid">';
+  for (const [label, key] of fields) {
+    const val = parsedParts[key] || '';
+    if (!val && ['port','hash','username','password'].includes(key)) continue;
+    html += `<div class="field-group">
+      <label>${label}</label>
+      <div class="value clickable" onclick="copyText('${escAttr(val)}','Copied ${label}')" title="Click to copy">${escHtml(val) || '<span style="color:var(--muted)">(empty)</span>'}</div>
+    </div>`;
+  }
+  html += '</div></div>';
+  document.getElementById('parsed-output').innerHTML = html;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escAttr(s) {
+  return s.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'\\"');
+}
+
+// ── Params Table ──
+function renderParams() {
+  const sec = document.getElementById('params-section');
+  if (!parsedParts.protocol && queryParams.length === 0) { sec.style.display = 'none'; return; }
+  sec.style.display = '';
+  document.getElementById('param-count').textContent = queryParams.length;
+  const tbody = document.getElementById('params-body');
+  if (!queryParams.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="empty-state">No query parameters</td></tr>';
+    return;
+  }
+  let html = '';
+  queryParams.forEach((p, i) => {
+    html += `<tr>
+      <td><input type="text" value="${escAttr(p.key)}" data-idx="${i}" data-field="key" oninput="updateParam(this)"></td>
+      <td><input type="text" value="${escAttr(p.value)}" data-idx="${i}" data-field="value" oninput="updateParam(this)"></td>
+      <td><span style="font-size:.8rem;color:var(--muted);word-break:break-all">${escHtml(encodeURIComponent(p.key))}=${escHtml(encodeURIComponent(p.value))}</span></td>
+      <td class="actions-cell"><button class="btn btn-danger btn-sm" onclick="deleteParam(${i})">✕</button></td>
+    </tr>`;
+  });
+  tbody.innerHTML = html;
+}
+
+function updateParam(el) {
+  const i = +el.dataset.idx;
+  const f = el.dataset.field;
+  queryParams[i][f] = el.value;
+  renderRebuilt();
+}
+
+function addParam() {
+  queryParams.push({ key: '', value: '' });
+  renderParams();
+  renderRebuilt();
+  const inputs = document.querySelectorAll('#params-body input[data-field="key"]');
+  if (inputs.length) inputs[inputs.length - 1].focus();
+}
+
+function deleteParam(i) {
+  queryParams.splice(i, 1);
+  renderParams();
+  renderRebuilt();
+}
+
+function deleteAllParams() {
+  queryParams = [];
+  renderParams();
+  renderRebuilt();
+}
+
+function sortParams() {
+  queryParams.sort((a, b) => a.key.localeCompare(b.key));
+  renderParams();
+  renderRebuilt();
+}
+
+// ── Rebuild ──
+function buildUrl() {
+  if (!parsedParts.origin) return '';
+  try {
+    const base = parsedParts.origin + parsedParts.pathname;
+    const qs = queryParams
+      .filter(p => p.key)
+      .map(p => encodeURIComponent(p.key) + '=' + encodeURIComponent(p.value))
+      .join('&');
+    return base + (qs ? '?' + qs : '') + (parsedParts.hash || '');
+  } catch { return ''; }
+}
+
+function renderRebuilt() {
+  const sec = document.getElementById('rebuilt-section');
+  if (!parsedParts.protocol) { sec.style.display = 'none'; return; }
+  sec.style.display = '';
+  document.getElementById('rebuilt-url').value = buildUrl();
+}
+
+function copyRebuilt() {
+  const v = document.getElementById('rebuilt-url').value;
+  if (v) copyText(v, 'URL copied!');
+}
+
+function exportSingle() {
+  const data = { original: urlInput.value, parsed: parsedParts, queryParams, rebuilt: buildUrl() };
+  download('url-parsed.json', JSON.stringify(data, null, 2));
+}
+
+// ── Bulk ──
+function analyzeBulk() {
+  const raw = document.getElementById('bulk-input').value.trim();
+  if (!raw) return;
+  const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+  const urls = [];
+  const paramCounts = {};
+  const errors = [];
+
+  lines.forEach((line, i) => {
+    try {
+      const u = new URL(line);
+      const info = { protocol: u.protocol, hostname: u.hostname, pathname: u.pathname, params: {} };
+      u.searchParams.forEach((v, k) => {
+        info.params[k] = v;
+        paramCounts[k] = (paramCounts[k] || 0) + 1;
+      });
+      urls.push(info);
+    } catch {
+      errors.push(i + 1);
+    }
+  });
+
+  // Find common params (present in all valid URLs)
+  const validCount = urls.length;
+  const commonParams = Object.entries(paramCounts)
+    .filter(([, c]) => c === validCount)
+    .map(([k]) => k);
+
+  let html = '<div class="card"><div class="card-header"><h2>Results</h2></div>';
+  if (errors.length) {
+    html += `<p style="color:var(--warn);margin-bottom:10px">Lines ${errors.join(', ')} are invalid URLs and were skipped.</p>`;
+  }
+  html += `<p style="margin-bottom:10px"><strong>${validCount}</strong> valid URLs parsed. <strong>${commonParams.length}</strong> common params: ${commonParams.length ? commonParams.map(p => `<code style="color:var(--accent)">${escHtml(p)}</code>`).join(', ') : 'none'}.</p>`;
+
+  // Common params table
+  if (commonParams.length) {
+    html += '<h3>Common Parameters Across All URLs</h3><table class="params-table" style="margin-bottom:14px"><thead><tr><th>Param</th><th>Values</th></tr></thead><tbody>';
+    commonParams.forEach(k => {
+      const vals = urls.map(u => u.params[k]);
+      const unique = [...new Set(vals)];
+      html += `<tr><td style="color:var(--accent)">${escHtml(k)}</td><td>${unique.map(v => escHtml(v)).join(', ')}</td></tr>`;
+    });
+    html += '</tbody></table>';
+  }
+
+  // All params frequency
+  const allParams = Object.entries(paramCounts).sort((a, b) => b[1] - a[1]);
+  if (allParams.length) {
+    html += '<h3>Parameter Frequency</h3><table class="params-table" style="margin-bottom:14px"><thead><tr><th>Param</th><th>Count</th><th>%</th></tr></thead><tbody>';
+    allParams.forEach(([k, c]) => {
+      html += `<tr><td>${escHtml(k)}</td><td>${c}</td><td>${Math.round(c / validCount * 100)}%</td></tr>`;
+    });
+    html += '</tbody></table>';
+  }
+
+  // All params combined for copy
+  if (allParams.length) {
+    const combined = allParams.map(([k]) => k).join('\n');
+    html += `<div class="actions"><button class="btn btn-sm" onclick="copyText(\`${escAttr(combined)}\`, 'Param keys copied!')">Copy All Param Keys</button>`;
+    const combinedKV = allParams.map(([k]) => {
+      const vals = [...new Set(urls.map(u => u.params[k]).filter(Boolean))];
+      return k + '=' + vals.join(',');
+    }).join('\n');
+    html += `<button class="btn btn-sm" onclick="copyText(\`${escAttr(combinedKV)}\`, 'Params copied!')">Copy Params Summary</button></div>`;
+  }
+
+  html += '</div>';
+  document.getElementById('bulk-output').innerHTML = html;
+}
+
+function loadBulkExample() {
+  document.getElementById('bulk-input').value =
+    'https://shop.example.com/products?category=shoes&sort=price&page=1\n' +
+    'https://shop.example.com/products?category=shoes&sort=price&page=2\n' +
+    'https://shop.example.com/products?category=shoes&sort=rating&page=1\n' +
+    'https://shop.example.com/products?category=boots&sort=price&page=1';
+  analyzeBulk();
+}
+
+function clearBulk() {
+  document.getElementById('bulk-input').value = '';
+  document.getElementById('bulk-output').innerHTML = '';
+}
+
+// ── Encoding ──
+function encodeComponent() {
+  document.getElementById('encode-output').value = encodeURIComponent(document.getElementById('encode-input').value);
+}
+function decodeComponent() {
+  try { document.getElementById('encode-output').value = decodeURIComponent(document.getElementById('encode-input').value); }
+  catch { document.getElementById('encode-output').value = 'Error: invalid encoded string'; }
+}
+function encodeURI_() {
+  document.getElementById('encode-output').value = encodeURI(document.getElementById('encode-input').value);
+}
+function decodeURI_() {
+  try { document.getElementById('encode-output').value = decodeURI(document.getElementById('encode-input').value); }
+  catch { document.getElementById('encode-output').value = 'Error: invalid encoded URI'; }
+}
+function swapEncoding() {
+  const a = document.getElementById('encode-input');
+  const b = document.getElementById('encode-output');
+  const tmp = a.value; a.value = b.value; b.value = tmp;
+}
+function copyEncoding() {
+  copyText(document.getElementById('encode-output').value, 'Output copied!');
+}
+
+// ── Helpers ──
+function loadExample() {
+  urlInput.value = 'https://user:pass@api.example.com:8080/v2/users?sort=name&order=asc&filter[status]=active&lang=en&page=1#results';
+  parseUrl();
+}
+
+function clearSingle() {
+  urlInput.value = '';
+  parsedParts = {};
+  queryParams = [];
+  document.getElementById('parsed-output').innerHTML = '';
+  document.getElementById('params-section').style.display = 'none';
+  document.getElementById('rebuilt-section').style.display = 'none';
+}
+
+function download(name, content) {
+  const blob = new Blob([content], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('Exported ' + name);
+}
+</script>
+</body>
+</html>
